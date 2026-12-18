@@ -1,0 +1,17 @@
+{
+  "name": "ha-disabled-card",
+  "version": "1.0.0",
+  "description": "Home Assistant Lovelace wrapper card that renders any card read-only, dimmed, and click/keyboard-disabled.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "happy-dom": "^15.11.7",
+    "vitest": "^2.1.8"
+  }
+}
