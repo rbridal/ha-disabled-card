@@ -46,7 +46,7 @@ describe("disabled-card element", () => {
     });
     expect(entry.description).toBeTruthy();
     expect(customElements.get("disabled-card-editor")).toBeTruthy();
-    expect(CARD_VERSION).toBe("0.2.0");
+    expect(CARD_VERSION).toBe("0.3.0");
   });
 
   it("exposes a visual editor and stub config without the reserved disabled key", async () => {
@@ -216,6 +216,33 @@ describe("disabled-card element", () => {
   it("omits the badge by default", async () => {
     const el = await mountCard(baseConfig({ locked: true }), createHass());
     expect(shadow(el, ".badge").hidden).toBe(true);
+  });
+
+  it("uses the default arrow cursor on the locked overlay", async () => {
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
+    const overlay = shadow(el, ".overlay");
+    const css = el.shadowRoot.querySelector("style").textContent;
+
+    expect(overlay.hidden).toBe(false);
+    expect(overlay.style.cursor).toBe("default");
+    expect(css).toContain("cursor: default");
+    expect(css).not.toMatch(/\.overlay\s*\{[^}]*cursor:\s*not-allowed/s);
+  });
+
+  it("applies cursor: not-allowed on the locked overlay", async () => {
+    const el = await mountCard(
+      baseConfig({ locked: true, cursor: "not-allowed" }),
+      createHass()
+    );
+    expect(shadow(el, ".overlay").style.cursor).toBe("not-allowed");
+  });
+
+  it("falls back to the default cursor when cursor is invalid", async () => {
+    const el = await mountCard(
+      baseConfig({ locked: true, cursor: "pointer" }),
+      createHass()
+    );
+    expect(shadow(el, ".overlay").style.cursor).toBe("default");
   });
 
   it("fires hass-notification when tap_message is set", async () => {

@@ -41,6 +41,44 @@ describe("disabled-card-editor", () => {
     expect(shadow(el, "[data-field='opacity']").value).toBe("0.3");
     expect(shadow(el, "[data-field='badge']").value).toBe("Stored");
     expect(shadow(el, "[data-field='badge_position']").value).toBe("top-right");
+    expect(shadow(el, "[data-field='cursor']").value).toBe("default");
+  });
+
+  it("reads and writes the Cursor dropdown without emitting the default", async () => {
+    const el = await mountEditor(baseConfig({ cursor: "not-allowed" }));
+    const cursor = shadow(el, "[data-field='cursor']");
+    expect(cursor.value).toBe("not-allowed");
+    expect(
+      [...cursor.options].map((option) => [option.value, option.textContent])
+    ).toEqual([
+      ["default", "Default (arrow)"],
+      ["not-allowed", "Not allowed"],
+    ]);
+
+    const handler = vi.fn();
+    el.addEventListener("config-changed", handler);
+
+    cursor.value = "default";
+    cursor.dispatchEvent(new Event("change", { bubbles: true }));
+
+    let config = handler.mock.calls.at(-1)[0].detail.config;
+    expect(config).not.toHaveProperty("cursor");
+    expect(shadow(el, "[data-field='cursor']").value).toBe("default");
+
+    cursor.value = "not-allowed";
+    cursor.dispatchEvent(new Event("change", { bubbles: true }));
+
+    config = handler.mock.calls.at(-1)[0].detail.config;
+    expect(config.cursor).toBe("not-allowed");
+    expect(shadow(el, "[data-field='cursor']").value).toBe("not-allowed");
+  });
+
+  it("shows Default (arrow) when cursor is omitted or invalid", async () => {
+    const omitted = await mountEditor(baseConfig());
+    expect(shadow(omitted, "[data-field='cursor']").value).toBe("default");
+
+    const invalid = await mountEditor(baseConfig({ cursor: "pointer" }));
+    expect(shadow(invalid, "[data-field='cursor']").value).toBe("default");
   });
 
   it("emits locked false when Unlocked is selected and never emits disabled", async () => {
