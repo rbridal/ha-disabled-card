@@ -46,7 +46,7 @@ type: module
 The card picker and Lovelace card editor both support this card visually:
 
 - **Lock** — Always locked, Unlocked, or Entity (`ha-entity-picker` when Home Assistant has loaded it, otherwise a text field), plus optional `state` / `state_not` and **Invert**.
-- **Appearance** — `opacity`, `grayscale`, `badge`, `badge_position`, and `tap_message`.
+- **Appearance** — `opacity`, `grayscale`, `badge`, `badge_position`, `tap_message`, and `cursor` (`Default (arrow)` or `Not allowed`).
 - **Wrapped card** — Home Assistant's own `<hui-card-element-editor>` is embedded so the inner card can be edited with its native visual editor. **Show code editor** toggles that nested editor, and **Change card** opens `<hui-card-picker>`.
 
 If the YAML uses `conditions:` or a `locked:` condition list, the editor preserves that advanced config and shows a note to edit those conditions in YAML.
@@ -77,6 +77,7 @@ card:
 | `badge` | string | omitted | Optional pill label such as `Locked` or `Stored`. |
 | `badge_position` | string | `top-right` | `top-right`, `top-left`, `bottom-right`, or `bottom-left`. |
 | `tap_message` | string | omitted | If set, tapping the locked overlay fires a `hass-notification` toast. |
+| `cursor` | `default` \| `not-allowed` | `default` | Locked overlay cursor. `default` is the normal arrow; `not-allowed` is the circle-with-slash cursor. Omitted or invalid values use `default`. |
 
 ## Lock evaluation
 
@@ -237,7 +238,7 @@ This locks the card unless `input_boolean.allow_controls` is truthy.
 
 ## Appearance and feedback
 
-The default locked look is dimmed only: opacity `0.45`, no grayscale, no badge.
+The default locked look is dimmed only: opacity `0.45`, no grayscale, no badge, and the normal arrow cursor.
 
 ```yaml
 type: custom:disabled-card
@@ -247,6 +248,7 @@ grayscale: 0.8
 overlay_color: rgba(0, 0, 0, 0.12)
 badge: Stored
 badge_position: top-right
+cursor: not-allowed
 tap_message: This control is stored and cannot be changed.
 card:
   type: tile
@@ -260,6 +262,7 @@ When the evaluated state is locked **and** the dashboard is not in edit/preview 
 - The inner card container gets the HTML `inert` attribute, which blocks mouse, touch, keyboard focus, and assistive tech.
 - A full-size overlay intercepts `click`, `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `touchstart`, `touchend`, `contextmenu`, and `keydown`.
 - The inner card is dimmed with the configured `opacity` / `grayscale`.
+- The overlay uses the configured `cursor` (`default` unless `not-allowed` is set).
 - Optional `badge` and `tap_message` are shown or fired.
 
 When the card is not locked, `inert` and the overlay are removed and the wrapped card behaves normally.

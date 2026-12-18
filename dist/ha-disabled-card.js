@@ -9,7 +9,7 @@
  * `disabled` on every LovelaceCardConfig and hides the card when it is truthy.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.3.0";
 const CARD_TAG = "disabled-card";
 const EDITOR_TAG = "disabled-card-editor";
 
@@ -37,6 +37,8 @@ const BADGE_POSITIONS = new Set([
   "bottom-left",
 ]);
 
+const CURSOR_VALUES = new Set(["default", "not-allowed"]);
+
 const DEFAULTS = {
   locked: true,
   invert: false,
@@ -44,6 +46,7 @@ const DEFAULTS = {
   grayscale: 0,
   overlay_color: "transparent",
   badge_position: "top-right",
+  cursor: "default",
   condition_mode: "and",
 };
 
@@ -224,6 +227,11 @@ function normalizeGrayscale(value) {
 function normalizeBadgePosition(value) {
   const position = normalizeString(value || DEFAULTS.badge_position).toLowerCase();
   return BADGE_POSITIONS.has(position) ? position : DEFAULTS.badge_position;
+}
+
+function normalizeCursor(value) {
+  const cursor = normalizeString(value || DEFAULTS.cursor).toLowerCase();
+  return CURSOR_VALUES.has(cursor) ? cursor : DEFAULTS.cursor;
 }
 
 function cardConfigKey(cardConfig) {
@@ -424,7 +432,7 @@ const CARD_STYLES = `
     inset: 0;
     z-index: 10;
     pointer-events: auto;
-    cursor: not-allowed;
+    cursor: default;
     background: transparent;
     border-radius: var(--ha-card-border-radius, 12px);
   }
@@ -879,6 +887,7 @@ class DisabledCard extends HTMLElement {
       this._config.overlay_color === undefined
         ? DEFAULTS.overlay_color
         : String(this._config.overlay_color);
+    const cursor = normalizeCursor(this._config.cursor);
 
     if (locked) {
       this._cardContainer.setAttribute("inert", "");
@@ -887,6 +896,7 @@ class DisabledCard extends HTMLElement {
       this._cardContainer.style.filter = grayscale > 0 ? `grayscale(${grayscale})` : "";
       this._overlay.hidden = false;
       this._overlay.style.background = overlayColor;
+      this._overlay.style.cursor = cursor;
       this._overlay.setAttribute("aria-hidden", "false");
       this._overlay.setAttribute(
         "aria-label",
@@ -899,6 +909,7 @@ class DisabledCard extends HTMLElement {
       this._cardContainer.style.filter = "";
       this._overlay.hidden = true;
       this._overlay.style.background = "";
+      this._overlay.style.cursor = "";
       this._overlay.setAttribute("aria-hidden", "true");
       this._overlay.removeAttribute("aria-label");
     }
@@ -1112,6 +1123,13 @@ class DisabledCardEditor extends HTMLElement {
           <label for="tap-message">Tap message</label>
           <input id="tap-message" data-field="tap_message" type="text" placeholder="Optional toast when tapped while locked" />
         </div>
+        <div class="row">
+          <label for="cursor">Cursor</label>
+          <select id="cursor" data-field="cursor">
+            <option value="default">Default (arrow)</option>
+            <option value="not-allowed">Not allowed</option>
+          </select>
+        </div>
       </section>
 
       <section class="section" data-section="card">
@@ -1166,6 +1184,10 @@ class DisabledCardEditor extends HTMLElement {
     this._root.querySelector("[data-field='tap_message']").addEventListener("change", (event) => {
       this._patchConfig({ tap_message: event.target.value || undefined });
     });
+    this._root.querySelector("[data-field='cursor']").addEventListener("change", (event) => {
+      const cursor = normalizeCursor(event.target.value);
+      this._patchConfig({ cursor: cursor === DEFAULTS.cursor ? undefined : cursor });
+    });
     this._root.querySelector("[data-action='toggle-code']").addEventListener("click", () => {
       this._toggleCodeEditor();
     });
@@ -1210,6 +1232,7 @@ class DisabledCardEditor extends HTMLElement {
     this._field("tap_message").value = this._config.tap_message
       ? String(this._config.tap_message)
       : "";
+    this._field("cursor").value = normalizeCursor(this._config.cursor);
 
     if (mode === "entity") {
       const entityLock = readEntityLock(this._config);
@@ -1347,6 +1370,9 @@ class DisabledCardEditor extends HTMLElement {
     omitEmpty(next, "tap_message");
     if (next.invert !== true) {
       delete next.invert;
+    }
+    if (normalizeCursor(next.cursor) === DEFAULTS.cursor) {
+      delete next.cursor;
     }
     this._commitConfig(next);
   }
@@ -1513,6 +1539,7 @@ export {
   isTruthyState,
   clampOpacity,
   normalizeGrayscale,
+  normalizeCursor,
   isAdvancedLockConfig,
   getLockMode,
   ensureHaCardEditorLoaded,
