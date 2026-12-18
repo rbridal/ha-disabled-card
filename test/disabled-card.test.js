@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import "../src/ha-disabled-card.js";
-import { createHass, installCardHelpers, mountCard, shadow } from "./helpers.js";
+import {
+  CARD_VERSION,
+  LEGACY_DISABLED_WARNING,
+} from "../src/ha-disabled-card.js";
+import {
+  createHass,
+  installCardHelpers,
+  installHaEditorElements,
+  mountCard,
+  shadow,
+} from "./helpers.js";
 
 const INNER_CARD = {
   type: "button",
@@ -20,6 +29,7 @@ describe("disabled-card element", () => {
   beforeEach(() => {
     document.body.replaceChildren();
     installCardHelpers();
+    installHaEditorElements();
   });
 
   afterEach(() => {
@@ -35,6 +45,49 @@ describe("disabled-card element", () => {
       name: "Disabled Card",
     });
     expect(entry.description).toBeTruthy();
+    expect(customElements.get("disabled-card-editor")).toBeTruthy();
+    expect(CARD_VERSION).toBe("0.2.0");
+  });
+
+  it("exposes a visual editor and stub config without the reserved disabled key", async () => {
+    const Card = customElements.get("disabled-card");
+    const stub = Card.getStubConfig();
+    expect(stub).toMatchObject({
+      locked: true,
+      opacity: 0.45,
+      card: { type: "markdown", content: "Select a card to wrap" },
+    });
+    expect(stub).not.toHaveProperty("disabled");
+
+    const editor = await Card.getConfigElement();
+    expect(editor.tagName).toBe("DISABLED-CARD-EDITOR");
+  });
+
+  it("warns when a legacy disabled key is present", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await mountCard(
+      baseConfig({ locked: false, disabled: true }),
+      createHass()
+    );
+    expect(warn).toHaveBeenCalledWith(LEGACY_DISABLED_WARNING);
+  });
+
+  it("locks from invert and top-level conditions", async () => {
+    const inverted = await mountCard(
+      baseConfig({ locked: false, invert: true }),
+      createHass()
+    );
+    expect(shadow(inverted, ".card-container").hasAttribute("inert")).toBe(true);
+
+    const conditioned = await mountCard(
+      baseConfig({
+        conditions: [{ entity: "input_boolean.vacation_mode", state: "on" }],
+      }),
+      createHass({ "input_boolean.vacation_mode": "on" })
+    );
+    expect(shadow(conditioned, ".card-container").hasAttribute("inert")).toBe(
+      true
+    );
   });
 
   it("requires a wrapped card config", () => {
@@ -46,7 +99,7 @@ describe("disabled-card element", () => {
 
   it("instantiates the inner card and forwards hass", async () => {
     const hass = createHass({ "light.kitchen": "on" });
-    const el = await mountCard(baseConfig({ disabled: false }), hass);
+    const el = await mountCard(baseConfig({ locked: false }), hass);
     const inner = shadow(el, ".mock-inner-card");
     expect(inner._config).toMatchObject(INNER_CARD);
     expect(inner.hass).toBe(hass);
@@ -56,8 +109,8 @@ describe("disabled-card element", () => {
     expect(inner.hass).toBe(nextHass);
   });
 
-  it("applies inert, overlay, and dimming when disabled: true", async () => {
-    const el = await mountCard(baseConfig({ disabled: true }), createHass());
+  it("applies inert, overlay, and dimming when locked: true", async () => {
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
     const container = shadow(el, ".card-container");
     const overlay = shadow(el, ".overlay");
 
@@ -68,8 +121,8 @@ describe("disabled-card element", () => {
     expect(overlay.className).toBe("overlay");
   });
 
-  it("removes inert, overlay, and dimming when disabled: false", async () => {
-    const el = await mountCard(baseConfig({ disabled: false }), createHass());
+  it("removes inert, overlay, and dimming when locked: false", async () => {
+    const el = await mountCard(baseConfig({ locked: false }), createHass());
     const container = shadow(el, ".card-container");
     const overlay = shadow(el, ".overlay");
 
@@ -79,9 +132,9 @@ describe("disabled-card element", () => {
     expect(container.style.filter).toBe("");
   });
 
-  it("reevaluates entity-driven disabled state on hass updates", async () => {
+  it("reevaluates entity-driven locked state on hass updates", async () => {
     const el = await mountCard(
-      baseConfig({ disabled: "input_boolean.vacation_mode" }),
+      baseConfig({ locked: "input_boolean.vacation_mode" }),
       createHass({ "input_boolean.vacation_mode": "off" })
     );
     expect(shadow(el, ".card-container").hasAttribute("inert")).toBe(false);
@@ -92,7 +145,7 @@ describe("disabled-card element", () => {
   });
 
   it("blocks overlay pointer and keyboard events while disabled", async () => {
-    const el = await mountCard(baseConfig({ disabled: true }), createHass());
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
     const overlay = shadow(el, ".overlay");
     const inner = shadow(el, ".mock-inner-card");
 
@@ -127,7 +180,7 @@ describe("disabled-card element", () => {
   });
 
   it("does not block events when the card is enabled", async () => {
-    const el = await mountCard(baseConfig({ disabled: false }), createHass());
+    const el = await mountCard(baseConfig({ locked: false }), createHass());
     const inner = shadow(el, ".mock-inner-card");
     const event = new Event("click", { bubbles: true, cancelable: true });
     inner.dispatchEvent(event);
@@ -138,7 +191,7 @@ describe("disabled-card element", () => {
   it("applies custom opacity, grayscale, overlay color, and badge", async () => {
     const el = await mountCard(
       baseConfig({
-        disabled: true,
+        locked: true,
         opacity: 0.3,
         grayscale: true,
         overlay_color: "rgba(0, 0, 0, 0.12)",
@@ -161,13 +214,13 @@ describe("disabled-card element", () => {
   });
 
   it("omits the badge by default", async () => {
-    const el = await mountCard(baseConfig({ disabled: true }), createHass());
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
     expect(shadow(el, ".badge").hidden).toBe(true);
   });
 
   it("fires hass-notification when tap_message is set", async () => {
     const el = await mountCard(
-      baseConfig({ disabled: true, tap_message: "Vacation mode is on" }),
+      baseConfig({ locked: true, tap_message: "Vacation mode is on" }),
       createHass()
     );
     const overlay = shadow(el, ".overlay");
@@ -185,20 +238,20 @@ describe("disabled-card element", () => {
   });
 
   it("forwards getCardSize and getGridOptions from the inner card", async () => {
-    const el = await mountCard(baseConfig({ disabled: true }), createHass());
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
     expect(el.getCardSize()).toBe(4);
     expect(el.getGridOptions()).toEqual({ columns: 6, rows: 2, min_rows: 2 });
   });
 
   it("falls back when the inner card has no size helpers", async () => {
     installCardHelpers({ cardSize: null, gridOptions: null });
-    const el = await mountCard(baseConfig({ disabled: false }), createHass());
+    const el = await mountCard(baseConfig({ locked: false }), createHass());
     expect(el.getCardSize()).toBe(3);
     expect(el.getGridOptions()).toEqual({});
   });
 
   it("does not disable interaction in edit mode or preview", async () => {
-    const el = await mountCard(baseConfig({ disabled: true }), createHass());
+    const el = await mountCard(baseConfig({ locked: true }), createHass());
     const inner = shadow(el, ".mock-inner-card");
 
     el.editMode = true;
@@ -220,7 +273,7 @@ describe("disabled-card element", () => {
   });
 
   it("keeps the host layout styles needed by sections and stacks", async () => {
-    const el = await mountCard(baseConfig({ disabled: false }), createHass());
+    const el = await mountCard(baseConfig({ locked: false }), createHass());
     const css = el.shadowRoot.querySelector("style").textContent;
     expect(css).toContain(":host");
     expect(css).toContain("display: block");
