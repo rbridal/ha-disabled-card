@@ -75,3 +75,124 @@ export async function waitForInnerCard(el, attempts = 30) {
 export function shadow(el, selector) {
   return el.shadowRoot.querySelector(selector);
 }
+
+export function installHaEditorElements() {
+  if (!customElements.get("hui-card-element-editor")) {
+    customElements.define(
+      "hui-card-element-editor",
+      class HuiCardElementEditor extends HTMLElement {
+        constructor() {
+          super();
+          this._hass = undefined;
+          this._lovelace = undefined;
+          this._value = undefined;
+          this.GUImode = true;
+        }
+
+        set hass(hass) {
+          this._hass = hass;
+        }
+
+        get hass() {
+          return this._hass;
+        }
+
+        set lovelace(lovelace) {
+          this._lovelace = lovelace;
+        }
+
+        get lovelace() {
+          return this._lovelace;
+        }
+
+        set value(value) {
+          this._value = value;
+        }
+
+        get value() {
+          return this._value;
+        }
+
+        toggleMode() {
+          this.GUImode = !this.GUImode;
+        }
+
+        emitConfigChanged(config) {
+          this.dispatchEvent(
+            new CustomEvent("config-changed", {
+              detail: { config },
+              bubbles: true,
+              composed: true,
+            })
+          );
+        }
+      }
+    );
+  }
+
+  if (!customElements.get("hui-card-picker")) {
+    customElements.define(
+      "hui-card-picker",
+      class HuiCardPicker extends HTMLElement {
+        constructor() {
+          super();
+          this._hass = undefined;
+          this._lovelace = undefined;
+        }
+
+        set hass(hass) {
+          this._hass = hass;
+        }
+
+        get hass() {
+          return this._hass;
+        }
+
+        set lovelace(lovelace) {
+          this._lovelace = lovelace;
+        }
+
+        get lovelace() {
+          return this._lovelace;
+        }
+
+        emitConfigChanged(config) {
+          this.dispatchEvent(
+            new CustomEvent("config-changed", {
+              detail: { config },
+              bubbles: true,
+              composed: true,
+            })
+          );
+        }
+      }
+    );
+  }
+}
+
+export async function mountEditor(config, hass, lovelace) {
+  const el = document.createElement("disabled-card-editor");
+  document.body.append(el);
+  el.setConfig(config);
+  if (hass) {
+    el.hass = hass;
+  }
+  if (lovelace) {
+    el.lovelace = lovelace;
+  }
+  await waitForCardEditor(el);
+  return el;
+}
+
+export async function waitForCardEditor(el, attempts = 40) {
+  for (let i = 0; i < attempts; i += 1) {
+    const editor = el.shadowRoot?.querySelector(
+      "hui-card-element-editor, hui-card-picker, [data-role='card-editor-fallback']:not([hidden])"
+    );
+    if (editor) {
+      return editor;
+    }
+    await Promise.resolve();
+  }
+  throw new Error("Wrapped card editor did not render");
+}

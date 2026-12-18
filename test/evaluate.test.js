@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateCondition,
-  evaluateDisabled,
+  evaluateLocked,
   isTruthyState,
 } from "../src/ha-disabled-card.js";
 import { createHass } from "./helpers.js";
@@ -22,7 +22,7 @@ describe("isTruthyState", () => {
   );
 });
 
-describe("evaluateDisabled", () => {
+describe("evaluateLocked", () => {
   const hass = createHass({
     "input_boolean.vacation_mode": "on",
     "input_boolean.guest_mode": "off",
@@ -35,47 +35,47 @@ describe("evaluateDisabled", () => {
     "alarm_control_panel.home": "armed_away",
   });
 
-  it("defaults to disabled when omitted", () => {
-    expect(evaluateDisabled({ card: { type: "entity" } }, hass)).toBe(true);
+  it("defaults to locked when omitted", () => {
+    expect(evaluateLocked({ card: { type: "entity" } }, hass)).toBe(true);
   });
 
   it("honors static true and false", () => {
-    expect(evaluateDisabled({ disabled: true }, hass)).toBe(true);
-    expect(evaluateDisabled({ disabled: false }, hass)).toBe(false);
+    expect(evaluateLocked({ locked: true }, hass)).toBe(true);
+    expect(evaluateLocked({ locked: false }, hass)).toBe(false);
   });
 
   it("evaluates an entity ID string against truthy states", () => {
     expect(
-      evaluateDisabled({ disabled: "input_boolean.vacation_mode" }, hass)
+      evaluateLocked({ locked: "input_boolean.vacation_mode" }, hass)
     ).toBe(true);
-    expect(evaluateDisabled({ disabled: "input_boolean.guest_mode" }, hass)).toBe(
+    expect(evaluateLocked({ locked: "input_boolean.guest_mode" }, hass)).toBe(
       false
     );
-    expect(evaluateDisabled({ disabled: "cover.garage" }, hass)).toBe(true);
-    expect(evaluateDisabled({ disabled: "lock.front_door" }, hass)).toBe(true);
-    expect(evaluateDisabled({ disabled: "media_player.living_room" }, hass)).toBe(
+    expect(evaluateLocked({ locked: "cover.garage" }, hass)).toBe(true);
+    expect(evaluateLocked({ locked: "lock.front_door" }, hass)).toBe(true);
+    expect(evaluateLocked({ locked: "media_player.living_room" }, hass)).toBe(
       true
     );
-    expect(evaluateDisabled({ disabled: "sensor.missing" }, hass)).toBe(false);
+    expect(evaluateLocked({ locked: "sensor.missing" }, hass)).toBe(false);
   });
 
   it("evaluates state and state_not conditions", () => {
     expect(
-      evaluateDisabled(
-        { disabled: { entity: "input_boolean.vacation_mode", state: "on" } },
+      evaluateLocked(
+        { locked: { entity: "input_boolean.vacation_mode", state: "on" } },
         hass
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
-        { disabled: { entity: "input_boolean.vacation_mode", state: "off" } },
+      evaluateLocked(
+        { locked: { entity: "input_boolean.vacation_mode", state: "off" } },
         hass
       )
     ).toBe(false);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "input_boolean.guest_mode",
             state_not: "on",
           },
@@ -84,9 +84,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "alarm_control_panel.home",
             state_not: "disarmed",
           },
@@ -98,9 +98,9 @@ describe("evaluateDisabled", () => {
 
   it("matches arrays of state and state_not values", () => {
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "alarm_control_panel.home",
             state: ["armed_home", "armed_away"],
           },
@@ -109,9 +109,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "alarm_control_panel.home",
             state_not: ["disarmed", "armed_home"],
           },
@@ -120,9 +120,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "alarm_control_panel.home",
             state_not: ["armed_away", "armed_home"],
           },
@@ -134,9 +134,9 @@ describe("evaluateDisabled", () => {
 
   it("reads attributes when attribute is set", () => {
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "media_player.living_room",
             attribute: "source",
             state: "Spotify",
@@ -146,9 +146,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             entity: "media_player.living_room",
             attribute: "source",
             state_not: ["Radio", "TV"],
@@ -161,9 +161,9 @@ describe("evaluateDisabled", () => {
 
   it("treats a condition array as AND by default", () => {
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: [
+          locked: [
             { entity: "input_boolean.vacation_mode", state: "on" },
             { entity: "cover.garage", state: "open" },
           ],
@@ -172,9 +172,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: [
+          locked: [
             { entity: "input_boolean.vacation_mode", state: "on" },
             { entity: "input_boolean.guest_mode", state: "on" },
           ],
@@ -186,10 +186,10 @@ describe("evaluateDisabled", () => {
 
   it("supports OR via condition_mode or a grouped condition object", () => {
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
           condition_mode: "or",
-          disabled: [
+          locked: [
             { entity: "input_boolean.vacation_mode", state: "on" },
             { entity: "input_boolean.guest_mode", state: "on" },
           ],
@@ -198,9 +198,9 @@ describe("evaluateDisabled", () => {
       )
     ).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
-          disabled: {
+          locked: {
             condition: "or",
             conditions: [
               { entity: "input_boolean.guest_mode", state: "on" },
@@ -213,9 +213,9 @@ describe("evaluateDisabled", () => {
     ).toBe(true);
   });
 
-  it("supports a top-level conditions array when disabled is omitted", () => {
+  it("supports a top-level conditions array when locked is omitted", () => {
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
           conditions: [{ entity: "input_boolean.guest_mode", state: "off" }],
         },
@@ -226,21 +226,26 @@ describe("evaluateDisabled", () => {
 
   it("inverts the evaluated result", () => {
     expect(
-      evaluateDisabled(
-        { disabled: "input_boolean.vacation_mode", invert: true },
+      evaluateLocked(
+        { locked: "input_boolean.vacation_mode", invert: true },
         hass
       )
     ).toBe(false);
-    expect(evaluateDisabled({ disabled: false, invert: true }, hass)).toBe(true);
+    expect(evaluateLocked({ locked: false, invert: true }, hass)).toBe(true);
     expect(
-      evaluateDisabled(
+      evaluateLocked(
         {
           invert: true,
-          disabled: { entity: "input_boolean.guest_mode", state: "on" },
+          locked: { entity: "input_boolean.guest_mode", state: "on" },
         },
         hass
       )
     ).toBe(true);
+  });
+
+  it("does not treat a legacy disabled key as the lock flag", () => {
+    expect(evaluateLocked({ disabled: false }, hass)).toBe(true);
+    expect(evaluateLocked({ locked: false, disabled: true }, hass)).toBe(false);
   });
 });
 

@@ -2,13 +2,20 @@
 
 Home Assistant Lovelace wrapper card that renders any wrapped card in a read-only, dimmed, click- and keyboard-disabled state.
 
-Use it as `custom:disabled-card`. The inner card still receives `hass` updates, so it stays visually current, but taps, holds, keyboard focus, and screen-reader interaction are blocked while the wrapper is disabled.
+Use it as `custom:disabled-card`. The inner card still receives `hass` updates, so it stays visually current, but taps, holds, keyboard focus, and screen-reader interaction are blocked while the wrapper is locked.
 
 - Custom element: `disabled-card`
+- Visual editor: `disabled-card-editor`
 - Zero runtime CDN dependencies
 - Vanilla Web Component with Shadow DOM
 - Works in Sections, Masonry, and stack layouts
 - Dashboard edit mode stays usable: the wrapper does not lock the card while you edit, move, or delete it
+
+## Why `locked` instead of `disabled`
+
+Home Assistant reserves a top-level `disabled?: boolean` on every Lovelace card config. `hui-card` hides any card whose `config.disabled` is truthy outside dashboard edit mode. A wrapper that used `disabled: true` (or an entity ID / condition object, which is also truthy) would disappear from the dashboard instead of rendering locked.
+
+This card therefore uses `locked` for the same idea: keep the card visible, but make it read-only. If YAML still contains a legacy `disabled` key, the card logs a console warning and the visual editor never writes `disabled` back out.
 
 ## Installation
 
@@ -34,6 +41,16 @@ type: module
 
 3. Refresh the browser.
 
+## Visual editor
+
+The card picker and Lovelace card editor both support this card visually:
+
+- **Lock** — Always locked, Unlocked, or Entity (`ha-entity-picker` when Home Assistant has loaded it, otherwise a text field), plus optional `state` / `state_not` and **Invert**.
+- **Appearance** — `opacity`, `grayscale`, `badge`, `badge_position`, and `tap_message`.
+- **Wrapped card** — Home Assistant's own `<hui-card-element-editor>` is embedded so the inner card can be edited with its native visual editor. **Show code editor** toggles that nested editor, and **Change card** opens `<hui-card-picker>`.
+
+If the YAML uses `conditions:` or a `locked:` condition list, the editor preserves that advanced config and shows a note to edit those conditions in YAML.
+
 ## Basic usage
 
 ```yaml
@@ -43,31 +60,31 @@ card:
   entity: light.kitchen
 ```
 
-`disabled` defaults to `true`, so the example above is immediately read-only.
+`locked` defaults to `true`, so the example above is immediately read-only.
 
 ## Configuration
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `card` | object | **required** | Any Lovelace card config. Instantiated with `loadCardHelpers().createCardElement()`. |
-| `disabled` | boolean, entity ID, condition, or list | `true` | Controls whether the wrapper is disabled. See [Disabled evaluation](#disabled-evaluation). |
-| `conditions` | list | | Alias for a condition list when `disabled` is omitted. Combined with AND unless `condition_mode: or`. |
-| `condition_mode` | `and` \| `or` | `and` | How a `disabled` / `conditions` list is combined. |
-| `invert` | boolean | `false` | Flip the evaluated disabled state. |
-| `opacity` | number | `0.45` | Inner card opacity while disabled. Clamped to `0..1`. |
+| `locked` | boolean, entity ID, condition, or list | `true` | Controls whether the wrapper is locked. See [Lock evaluation](#lock-evaluation). |
+| `conditions` | list | | Alias for a condition list when `locked` is omitted. Combined with AND unless `condition_mode: or`. |
+| `condition_mode` | `and` \| `or` | `and` | How a `locked` / `conditions` list is combined. |
+| `invert` | boolean | `false` | Flip the evaluated locked state. |
+| `opacity` | number | `0.45` | Inner card opacity while locked. Clamped to `0..1`. |
 | `grayscale` | boolean or number | `0` | `true` is full grayscale. A number is clamped to `0..1`. |
 | `overlay_color` | CSS color | `transparent` | Overlay tint, for example `rgba(0, 0, 0, 0.12)`. |
-| `badge` | string | omitted | Optional pill label such as `Disabled` or `Stored`. |
+| `badge` | string | omitted | Optional pill label such as `Locked` or `Stored`. |
 | `badge_position` | string | `top-right` | `top-right`, `top-left`, `bottom-right`, or `bottom-left`. |
-| `tap_message` | string | omitted | If set, tapping the disabled overlay fires a `hass-notification` toast. |
+| `tap_message` | string | omitted | If set, tapping the locked overlay fires a `hass-notification` toast. |
 
-## Disabled evaluation
+## Lock evaluation
 
 ### Static toggle
 
 ```yaml
 type: custom:disabled-card
-disabled: true
+locked: true
 card:
   type: button
   entity: light.porch
@@ -75,7 +92,7 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled: false
+locked: false
 card:
   type: tile
   entity: light.kitchen
@@ -83,13 +100,13 @@ card:
 
 ### Entity ID
 
-When `disabled` is an entity ID, the card is disabled while that entity is truthy:
+When `locked` is an entity ID, the card is locked while that entity is truthy:
 
 `on`, `true`, `home`, `open`, `playing`, `locked`
 
 ```yaml
 type: custom:disabled-card
-disabled: input_boolean.vacation_mode
+locked: input_boolean.vacation_mode
 card:
   type: thermostat
   entity: climate.living_room
@@ -99,7 +116,7 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   entity: alarm_control_panel.home
   state: armed_away
 card:
@@ -109,7 +126,7 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   entity: alarm_control_panel.home
   state_not: disarmed
 card:
@@ -121,7 +138,7 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   entity: alarm_control_panel.home
   state:
     - armed_home
@@ -136,7 +153,7 @@ Match an attribute instead of the entity state:
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   entity: media_player.living_room
   attribute: source
   state: Spotify
@@ -147,11 +164,11 @@ card:
 
 ### Condition lists: AND vs OR
 
-A list is combined with **AND** by default: every condition must match before the card disables.
+A list is combined with **AND** by default: every condition must match before the card locks.
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   - entity: input_boolean.vacation_mode
     state: "on"
   - entity: cover.garage
@@ -168,7 +185,7 @@ Use **OR** with `condition_mode: or`, or with a grouped condition object:
 ```yaml
 type: custom:disabled-card
 condition_mode: or
-disabled:
+locked:
   - entity: input_boolean.vacation_mode
     state: "on"
   - input_boolean.guest_mode
@@ -179,7 +196,7 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled:
+locked:
   condition: or
   conditions:
     - entity: input_boolean.vacation_mode
@@ -191,7 +208,7 @@ card:
   entity: light.kitchen
 ```
 
-`conditions` is accepted as a top-level alias when `disabled` is omitted:
+`conditions` is accepted as a top-level alias when `locked` is omitted:
 
 ```yaml
 type: custom:disabled-card
@@ -209,22 +226,22 @@ card:
 
 ```yaml
 type: custom:disabled-card
-disabled: input_boolean.allow_controls
+locked: input_boolean.allow_controls
 invert: true
 card:
   type: tile
   entity: light.kitchen
 ```
 
-This disables the card unless `input_boolean.allow_controls` is truthy.
+This locks the card unless `input_boolean.allow_controls` is truthy.
 
 ## Appearance and feedback
 
-The default disabled look is dimmed only: opacity `0.45`, no grayscale, no badge.
+The default locked look is dimmed only: opacity `0.45`, no grayscale, no badge.
 
 ```yaml
 type: custom:disabled-card
-disabled: true
+locked: true
 opacity: 0.35
 grayscale: 0.8
 overlay_color: rgba(0, 0, 0, 0.12)
@@ -236,16 +253,16 @@ card:
   entity: cover.garage
 ```
 
-## Behavior while disabled
+## Behavior while locked
 
-When the evaluated state is disabled **and** the dashboard is not in edit/preview mode:
+When the evaluated state is locked **and** the dashboard is not in edit/preview mode:
 
 - The inner card container gets the HTML `inert` attribute, which blocks mouse, touch, keyboard focus, and assistive tech.
 - A full-size overlay intercepts `click`, `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `touchstart`, `touchend`, `contextmenu`, and `keydown`.
 - The inner card is dimmed with the configured `opacity` / `grayscale`.
 - Optional `badge` and `tap_message` are shown or fired.
 
-When the card is not disabled, `inert` and the overlay are removed and the wrapped card behaves normally.
+When the card is not locked, `inert` and the overlay are removed and the wrapped card behaves normally.
 
 ## Layout
 
